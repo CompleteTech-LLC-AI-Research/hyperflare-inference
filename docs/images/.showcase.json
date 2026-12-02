@@ -1,0 +1,115 @@
+{
+ "evidence": {
+  "config_sha256": "06c33ba1e49aafdf8cd56813a9b1ac3c193bba6dc7d026f9adc9e6a12b142214",
+  "inputs": {
+   "description": "",
+   "icon_sha256": "f4da3fd7945dfadaa4d5c3eb54d044f34e9c1fdd0fabfb8d901e18f064e23141",
+   "language": "Rust",
+   "license": "Apache-2.0",
+   "override_sha256": null,
+   "owner": "CompleteTech-LLC-AI-Research",
+   "repo": "hyperflare-inference",
+   "topics": [],
+   "type": "fork",
+   "visibility": "public"
+  },
+  "missing": [
+   "file:docs/images/card.svg",
+   "generation:docs/images/banner.png",
+   "record:docs/images/card.svg",
+   "staged:docs/images/banner.png"
+  ],
+  "outputs": {
+   "README.md": {
+    "sha256": "0a420b49c3fa45df19342a2e8cbbbc2283f3b6552860d500130f470f5bc431a1"
+   },
+   "docs/images/banner.png": {
+    "sha256": "bb74a3463449e6c7ffba8eb899ef2e1f9bfe2053032c49fee4811a194ae6de45"
+   },
+   "docs/images/hyperflare.png": {
+    "sha256": "72fe78b940ebce42217bd961e15d1681c912c52b12e9b4c171d2fcaef41a0928"
+   }
+  },
+  "pending_jobs": false,
+  "scope": "recorded-outputs",
+  "version": 1
+ },
+ "outputs": {
+  "banner.png": {
+   "bytes": 61397,
+   "chips": [
+    {
+     "box": [
+      520,
+      243.0,
+      189.2,
+      38
+     ],
+     "kind": "key",
+     "source": "cli",
+     "text": "Docker Compose"
+    },
+    {
+     "box": [
+      721.2,
+      243.0,
+      162.2,
+      38
+     ],
+     "kind": "attr",
+     "source": "cli",
+     "text": "Compose files"
+    },
+    {
+     "box": [
+      895.4,
+      243.0,
+      80.1,
+      38
+     ],
+     "kind": "attr",
+     "source": "cli",
+     "text": "Tests"
+    }
+   ],
+   "fingerprint": "7670dda0ee116c3294a4ef5f99ba367d435c0bf82a1108cd90bff2eea75e77bc",
+   "icon_source": "cli",
+   "px": [
+    1280,
+    360
+   ],
+   "repository_id": 1475095114,
+   "scale": 1,
+   "sha256": "bb74a3463449e6c7ffba8eb899ef2e1f9bfe2053032c49fee4811a194ae6de45",
+   "staged_description": {
+    "live_description_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "sha256": "ddba859a4fe0d72cbc2d73e28c59de75c7d455d101eade8e638ee1dfb490d653",
+    "text": "Fork of NVIDIA/hyperflare-inference."
+   }
+  }
+ },
+ "provenance": {
+  "fingerprint": "7ce4fb9223c2ce8a2822087ea46977d16e8f809bbb891cf9749d0ff890b8496e",
+  "first_run_at": "2026-12-02T08:39:26Z",
+  "last_changed_at": "2026-12-02T08:39:26Z",
+  "last_run_at": "2026-12-02T08:39:26Z",
+  "publisher": "CompleteTech LLC",
+  "run_count": 1,
+  "skill": "github-showcase-skill",
+  "skill_url": "https://github.com/CompleteTech-Skills/github-showcase-skill",
+  "skill_version": "1.0.0",
+  "standard": "ct-std-v1",
+  "surfaces": [
+   "README.md",
+   "docs/images/banner.png",
+   "docs/images/hyperflare.png"
+  ],
+  "target": {
+   "id": "CompleteTech-LLC-AI-Research/hyperflare-inference",
+   "kind": "repo"
+  }
+ },
+ "schema": 1,
+ "skill_version": "1.0.0",
+ "standard": "ct-std-v1"
+}
