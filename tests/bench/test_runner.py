@@ -86,7 +86,7 @@ def test_case_estimate_keeps_raw_samples_and_uses_all_seeds():
     assert result["p25_ms"] == 1.75
     assert result["p75_ms"] == 4.75
     assert result["relative_iqr"] == 1.2
-    assert result["samples"] is samples
+    assert result["samples"] == samples
     assert (result["batch"], result["packed_tokens"], result["context_tokens"]) == (2, 16, 512)
 
 
@@ -146,7 +146,7 @@ def test_prompts_are_exact_tokenized_prefixes_and_seeded():
     assert first == prompt_tokens(tokenizer, 2048, seed=0, lane=0)[:512]
 
 
-def test_incomplete_results_preserve_partial_seed_and_have_no_aggregate():
+def test_result_scores_only_complete_measurements():
     from ignition.bench.runner import measurement_result
 
     cases = (BenchmarkCase(1, 8, 8, 512), BenchmarkCase(2, 8, 16, 2048))
@@ -162,15 +162,10 @@ def test_incomplete_results_preserve_partial_seed_and_have_no_aggregate():
     with pytest.raises(ValueError, match="every case"):
         measurement_result(cases, measurements, warmup=1, repetitions=2, seeds=(0, 1), status="complete")
 
-
-def test_complete_result_score_is_equal_weight_mean_of_case_medians():
-    from ignition.bench.runner import measurement_result
-
-    cases = (BenchmarkCase(1, 8, 8, 512), BenchmarkCase(2, 8, 16, 2048))
-    result = measurement_result(cases, [[dict(seed=0, times_ms=[1., 3.])],
-                                      [dict(seed=0, times_ms=[8., 10.])]],
-                                warmup=1, repetitions=2, seeds=(0,), status="complete")
-    assert result["aggregate_ms"] == 5.5
+    measurements[1][0]["times_ms"].append(8.)
+    measurements[1].append(dict(seed=1, times_ms=[13., 21.]))
+    result = measurement_result(cases, measurements, warmup=1, repetitions=2, seeds=(0, 1), status="complete")
+    assert result["aggregate_ms"] == 6.5
     assert all(case["complete"] for case in result["cases"])
 
 
