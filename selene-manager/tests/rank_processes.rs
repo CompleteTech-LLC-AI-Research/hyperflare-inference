@@ -4,14 +4,13 @@
  */
 
 //! A multi-process instance as real processes on one host: a source, rank 0 and the agents of
-//! the peer ranks are separate OS processes (the `rank_node` example), the manager runs in
+//! the peer ranks are separate OS processes (the `rank_node` test binary), the manager runs in
 //! this one. Ranks are killed in the middle of a restore.
 //!
 //! Run from `selene-manager/` with `cargo test --features test-support`.
 
 use std::{
     io::{BufRead, BufReader, Write},
-    path::PathBuf,
     process::{Child, ChildStdin, Command, Stdio},
     sync::mpsc::{Receiver, channel},
     thread,
@@ -36,16 +35,9 @@ struct Node {
     name: String,
 }
 
-fn example(name: &str) -> PathBuf {
-    let mut path = std::env::current_exe().unwrap();
-    path.pop();
-    path.pop();
-    path.join("examples").join(name)
-}
-
 impl Node {
     fn spawn(name: &str, args: &[&str]) -> Self {
-        let mut child = Command::new(example("rank_node"))
+        let mut child = Command::new(env!("CARGO_BIN_EXE_rank_node"))
             .args(args)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
