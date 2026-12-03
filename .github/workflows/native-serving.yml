@@ -20,6 +20,9 @@ jobs:
           - os: windows-2022
             target: x86_64-pc-windows-msvc
     runs-on: ${{ matrix.os }}
+    env:
+      # Link the CLI's C++ objects against the Visual C++ Redistributable.
+      CXXFLAGS_x86_64_pc_windows_msvc: /MD
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
