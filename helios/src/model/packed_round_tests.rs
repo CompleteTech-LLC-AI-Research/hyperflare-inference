@@ -82,6 +82,7 @@ fn packed_combined_budget_keeps_width_one_batches_without_a_useful_packed_shape(
     config.contract.graphs.retain(|g| names.contains(&g.graph));
     catalog::validate(&config, &value).unwrap();
     Inputs::new(&config, &value).unwrap();
+    assert!(value.graphs.iter().any(|g| g.kind == GraphKind::Speculative && g.token_capacity == 1 && g.batch_capacity == 4));
     assert!(!value.graphs.iter().any(|g| g.kind == GraphKind::Speculative && g.token_capacity > 1 && g.batch_capacity == 4));
     let mut partial = value.clone();
     let mut partial_config = config.clone();
@@ -97,13 +98,33 @@ fn packed_combined_budget_keeps_width_one_batches_without_a_useful_packed_shape(
     partial.graphs.push(graph);
     catalog::validate(&partial_config, &partial).unwrap();
     Inputs::new(&partial_config, &partial).unwrap();
-    for (kind, batch) in [(GraphKind::Speculative, 2), (GraphKind::Speculative, 4)] {
+    let mut sparse = value.clone();
+    sparse.graphs.retain(|graph| {
+        graph.kind != GraphKind::Speculative
+            || graph.batch_capacity != 2
+            || graph.token_capacity != 1
+    });
+    let mut sparse_config = config.clone();
+    sparse_config.contract.graphs.retain(|semantics| {
+        sparse.graphs.iter().any(|graph| graph.name == semantics.graph)
+    });
+    catalog::validate(&sparse_config, &sparse).unwrap();
+    Inputs::new(&sparse_config, &sparse).unwrap();
+
+    for (width_one, expected) in [
+        (true, "prepared model lacks width-one speculative graph"),
+        (false, "prepared model lacks wider speculative graph"),
+    ] {
         let mut invalid = value.clone();
-        let omitted = invalid.graphs.iter().find(|g| g.kind == kind && g.batch_capacity == batch).unwrap().name.clone();
-        invalid.graphs.retain(|g| g.name != omitted);
+        invalid.graphs.retain(|graph| {
+            graph.kind != GraphKind::Speculative || (graph.token_capacity == 1) != width_one
+        });
         let mut invalid_config = config.clone();
-        invalid_config.contract.graphs.retain(|g| g.graph != omitted);
-        assert!(catalog::validate(&invalid_config, &invalid).is_err(), "missing {kind:?} batch {batch}");
+        invalid_config.contract.graphs.retain(|semantics| {
+            invalid.graphs.iter().any(|graph| graph.name == semantics.graph)
+        });
+        let error = catalog::validate(&invalid_config, &invalid).unwrap_err();
+        assert!(error.to_string().contains(expected), "{error}");
     }
 }
 
