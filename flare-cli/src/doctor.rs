@@ -1757,18 +1757,28 @@ RegistryDwords: "ForceP2P=0x01;RMForceP2PType=1;RMPcieP2PType=0"
         assert_eq!(reads, vec![(0x100, 4), (0x120, 4)]);
     }
 
+    fn fixture_pci_directory_name(address: &str) -> String {
+        // Windows filenames cannot contain the colons used by Linux sysfs.
+        if cfg!(windows) {
+            address.replace(':', "_")
+        } else {
+            address.to_owned()
+        }
+    }
+
     #[test]
     fn iommu_check_distinguishes_off_identity_dma_and_old_kernels() {
         let dir = tempfile::tempdir().unwrap();
         let sysfs = dir.path();
-        let gpu_dir = sysfs.join("bus/pci/devices/0000:05:00.0");
+        let device = fixture_pci_directory_name("0000:05:00.0");
+        let gpu_dir = sysfs.join("bus/pci/devices").join(&device);
         fs::create_dir_all(&gpu_dir).unwrap();
         fs::create_dir_all(sysfs.join("kernel/iommu_groups")).unwrap();
 
         // Off: no iommu_group symlink.
         let off = check_iommu(
             sysfs,
-            &["0000:05:00.0".into()],
+            std::slice::from_ref(&device),
             Some("BOOT_IMAGE=/vmlinuz iommu=off amd_iommu=off"),
         );
         assert_eq!(off.status, CheckStatus::Pass);
@@ -1779,22 +1789,22 @@ RegistryDwords: "ForceP2P=0x01;RMForceP2PType=1;RMPcieP2PType=0"
         let group_dir = gpu_dir.join("iommu_group");
         fs::create_dir_all(&group_dir).unwrap();
         fs::write(group_dir.join("type"), "identity\n").unwrap();
-        let pt = check_iommu(sysfs, &["0000:05:00.0".into()], Some("iommu=pt"));
+        let pt = check_iommu(sysfs, std::slice::from_ref(&device), Some("iommu=pt"));
         assert_eq!(pt.status, CheckStatus::Pass);
         assert_eq!(pt.actual.as_deref(), Some("pt (identity)"));
 
         // Translating DMA-FQ: must fail.
         fs::write(group_dir.join("type"), "DMA-FQ\n").unwrap();
-        let dma = check_iommu(sysfs, &["0000:05:00.0".into()], Some(""));
+        let dma = check_iommu(sysfs, std::slice::from_ref(&device), Some(""));
         assert_eq!(dma.status, CheckStatus::Fail);
         assert_eq!(dma.actual.as_deref(), Some("DMA-FQ"));
-        assert!(dma.detail.contains("0000:05:00.0=DMA-FQ"));
+        assert!(dma.detail.contains(&format!("{device}=DMA-FQ")));
 
         // Older kernel without group/type: falls back to cmdline.
         fs::remove_file(group_dir.join("type")).unwrap();
-        let fallback_pt = check_iommu(sysfs, &["0000:05:00.0".into()], Some("iommu=pt"));
+        let fallback_pt = check_iommu(sysfs, std::slice::from_ref(&device), Some("iommu=pt"));
         assert_eq!(fallback_pt.status, CheckStatus::Pass);
-        let fallback_unknown = check_iommu(sysfs, &["0000:05:00.0".into()], Some("quiet"));
+        let fallback_unknown = check_iommu(sysfs, std::slice::from_ref(&device), Some("quiet"));
         assert_eq!(fallback_unknown.status, CheckStatus::Unverified);
     }
 
@@ -1802,50 +1812,55 @@ RegistryDwords: "ForceP2P=0x01;RMForceP2PType=1;RMPcieP2PType=0"
     fn acs_check_against_synthetic_sysfs_reports_pass_fail_and_unverified() {
         let dir = tempfile::tempdir().unwrap();
         let sysfs = dir.path();
-        let b1 = "0000:04:00.0";
-        let b2 = "0000:04:10.0";
-        for b in [b1, b2] {
+        let b1 = fixture_pci_directory_name("0000:04:00.0");
+        let b2 = fixture_pci_directory_name("0000:04:10.0");
+        let bridges = [b1.clone(), b2.clone()];
+        for b in &bridges {
             fs::create_dir_all(sysfs.join("bus/pci/devices").join(b)).unwrap();
         }
 
         // Unprivileged (64-byte config reads) -> Unverified with sudo hint.
-        for b in [b1, b2] {
-            fs::write(sysfs.join("bus/pci/devices").join(b).join("config"), [0u8; 64]).unwrap();
+        for b in &bridges {
+            fs::write(
+                sysfs.join("bus/pci/devices").join(b).join("config"),
+                [0u8; 64],
+            )
+            .unwrap();
         }
-        let unverified = check_acs(sysfs, &[b1.into(), b2.into()]);
+        let unverified = check_acs(sysfs, &bridges);
         assert_eq!(unverified.status, CheckStatus::Unverified);
         assert!(unverified.remediation.as_deref().unwrap().contains("sudo"));
 
         // Disabled across both bridges -> Pass.
         fs::write(
-            sysfs.join("bus/pci/devices").join(b1).join("config"),
+            sysfs.join("bus/pci/devices").join(&b1).join("config"),
             make_pcie_config_with_acs(0x148, 0x001f, 0x0000),
         )
         .unwrap();
         fs::write(
-            sysfs.join("bus/pci/devices").join(b2).join("config"),
+            sysfs.join("bus/pci/devices").join(&b2).join("config"),
             vec![0u8; 4096],
         )
         .unwrap();
-        let pass = check_acs(sysfs, &[b1.into(), b2.into()]);
+        let pass = check_acs(sysfs, &bridges);
         assert_eq!(pass.status, CheckStatus::Pass);
         assert!(pass.detail.contains("2 bridge(s)"));
 
         // Enabled on b2 -> Fail with offending BDF and setpci command.
         fs::write(
-            sysfs.join("bus/pci/devices").join(b2).join("config"),
+            sysfs.join("bus/pci/devices").join(&b2).join("config"),
             make_pcie_config_with_acs(0x148, 0x001f, 0x001d),
         )
         .unwrap();
-        let fail = check_acs(sysfs, &[b1.into(), b2.into()]);
+        let fail = check_acs(sysfs, &bridges);
         assert_eq!(fail.status, CheckStatus::Fail);
-        assert!(fail.detail.contains(b2));
+        assert!(fail.detail.contains(&b2));
         assert!(fail.detail.contains("ReqRedir+"));
         assert!(
             fail.remediation
                 .as_deref()
                 .unwrap()
-                .contains("setpci -s 0000:04:10.0 ECAP_ACS+0x6.w=0000")
+                .contains(&format!("setpci -s {b2} ECAP_ACS+0x6.w=0000"))
         );
     }
 
